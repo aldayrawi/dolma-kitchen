@@ -78,7 +78,7 @@ label{display:block;font-weight:700;margin-top:12px}input,textarea{font:500 16px
 <section class="band gold"><div class="in g2"><div><h2>عندك عزومة أو مناسبة؟</h2><p>احكي معنا وبنرتب الكمية اللي بدك ياها.</p></div><a class="num" href="tel:+962790549925">079 054 9925</a><a class="btn" href="https://www.instagram.com/dolmakitchen/" target="_blank" rel="noopener">إنستجرام dolmakitchen</a></div></section>
 </main>
 <footer class="band"><div class="in"><span class="mark">DOLMA kitchen</span><span>عمان وإربد، الأردن</span></div></footer>
-<dialog id="cart" aria-label="طلبك" aria-describedby="gone"><div class="dh"><h2>طلبك</h2><button id="close" type="button" aria-label="سكّر">×</button></div><p id="gone" hidden></p><div id="lines"></div>
+<dialog id="cart" aria-label="طلبك" aria-describedby="gone"><div class="dh"><h2>طلبك</h2><button id="close" type="button" aria-label="سكّر">×</button></div><p id="gone" tabindex="-1" hidden></p><div id="lines"></div>
 <form id="f" novalidate><label for="nm">الاسم</label><input id="nm" autocomplete="name"><label for="ph">رقم التلفون</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="07XXXXXXXX"><label for="ar">المنطقة والعنوان</label><input id="ar" placeholder="مثلًا: عمان، خلدا"><label for="dt">يوم التوصيل</label><input id="dt" type="date"><label for="nt">ملاحظات</label><textarea id="nt" rows="2" placeholder="الوقت اللي بناسبك، أو أي طلب خاص"></textarea>
 <p id="msg" role="status"></p><div class="go"><button id="send" type="submit">اطلب هسه</button><a class="btn ghost" id="wa" href="https://wa.me/962790549925" target="_blank" rel="noopener" hidden>ابعته على واتساب بدالها</a></div><p class="note">بنتواصل معك لتأكيد الطلب. المجموع بدون أجرة التوصيل. اسمك ورقمك بنستعملهم للطلب بس.</p></form><div id="done" tabindex="-1" hidden><h3>وصلنا طلبك</h3><p class="num" id="no"></p><p id="dd"></p><ul id="di" aria-label="الأصناف اللي طلبتها"></ul><p id="dn"></p><p class="note">احتفظ برقم الطلب. بنتواصل معك قريبًا لتأكيد الوقت والتوصيل. وبعد ما تذوق، بتقدر تقيّمنا فيه.</p><button id="ok" type="button">تمام</button></div></dialog>
 <dialog id="rev" aria-label="قيّم طلبك"><div class="dh"><h2>قيّم طلبك</h2><button id="rclose" type="button" aria-label="سكّر">×</button></div>
@@ -133,12 +133,17 @@ $('f').onsubmit=async e=>{e.preventDefault();if(busy||bad())return;busy=true;con
  rid??=crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));// same id on a retry, so one order is never saved twice
  const sent=Object.entries(cart),on=$('dt').value;// what this request holds, for the summary after it
  try{const r=await fetch(API+'/functions/v1/order',{method:'POST',headers:H,signal:AbortSignal.timeout?.(20000),body:JSON.stringify({request_id:rid,name:$('nm').value,phone:$('ph').value,address:$('ar').value,date:$('dt').value,notes:$('nt').value,items:sent.map(([id,qty])=>({id,qty}))})}),d=await r.json().catch(()=>({}));
-  if(!r.ok||!d.id){$('msg').textContent=d.error||'ما انبعت الطلب. جرب مرة ثانية.';if(r.status>=429)$('wa').hidden=false}
+  if(r.status==409&&await fresh())again();
+  else if(!r.ok||!d.id){$('msg').textContent=d.error||'ما انبعت الطلب. جرب مرة ثانية.';if(r.status>=429)$('wa').hidden=false}
   else{rid=null;cart={};gone([]);draw();$('lines').hidden=true;$('no').textContent='#'+d.id;$('dd').textContent='اليوم اللي طلبته: '+dayName(on)+'.';$('di').replaceChildren(...sent.map(([k,n])=>{const l=el('li','','');l.append(el('span','',full(k)),el('b','','× '+n));return l}));$('dn').textContent=`المجموع ${d.total_max>d.total?d.total+'-'+d.total_max:d.total} دينار بدون التوصيل.`;$('nt').value='';$('done').hidden=false;$('done').focus({preventScroll:true});$('cart').scrollTop=0}}
  catch{$('msg').textContent='ما قدرنا نوصل للسيرفر. تأكد من النت وجرب مرة ثانية.';$('wa').hidden=false}
  busy=false;b.disabled=false;b.textContent='اطلب هسه'};
 // prices and availability come from the menu_items table; the ones above show until it answers
-fetch(API+'/rest/v1/menu_items?select=id,price,price_max,available',{headers:H}).then(r=>r.ok?r.json():[]).then(R=>{const G=[];for(const x of R){const m=by[x.id];if(!m)continue;m[3]=+x.price;m[6]=x.price_max?`${+x.price}-${+x.price_max}`:undefined;if(!x.available){off.add(x.id);if(cart[x.id])G.push(m[1]);delete cart[x.id]}}if(R.length){if(G.length)gone(G);top2();menu();draw()}}).catch(()=>{});
+// says whether a sold-out item left the cart
+const fresh=()=>fetch(API+'/rest/v1/menu_items?select=id,price,price_max,available',{headers:H,cache:'no-store',signal:AbortSignal.timeout?.(20000)}).then(r=>r.ok?r.json():[]).then(R=>{const G=[];for(const x of R){const m=by[x.id];if(!m)continue;m[3]=+x.price;m[6]=x.price_max?`${+x.price}-${+x.price_max}`:undefined;if(x.available)off.delete(x.id);else{off.add(x.id);if(cart[x.id])G.push(m[1]);delete cart[x.id]}}if(R.length){if(G.length)gone(G);top2();menu();draw()}return G.length>0}).catch(()=>false);
+// an item sold out while the customer was ordering: the cart is fixed, what they typed stays, and only they send again
+const again=()=>{changed();if(Object.keys(cart).length)$('msg').textContent=`${$('gone').textContent}. المجموع هسه${rng()} ${sum()} دينار. شوف طلبك، وإذا تمام ابعته مرة ثانية.`;else{$('gone').focus();$('cart').scrollTop=0}};
+fresh();
 // reviews: the function returns only the picked ones, and checks the order number and phone itself
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};
 fetch(API+'/functions/v1/review',{headers:H}).then(r=>r.ok?r.json():{}).then(d=>{const R=d.reviews||[];if(!R.length)return;$('rl').textContent='مختارات من تقييمات ناس طلبوا من عنا.';
