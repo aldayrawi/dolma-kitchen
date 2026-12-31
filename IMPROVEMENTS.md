@@ -15,6 +15,11 @@
    - 2026-12-29: still waiting. It is outside what this maintainer may change, so it needs the owner.
    - 2026-12-30: still waiting, same reason.
    - 2026-12-31: still waiting, same reason.
+2. **Show the WhatsApp button from the start when the kitchen's server cannot be reached.**
+   - Why: if the server is down, the customer still fills in the whole form, presses send and only then sees another way to order. The manager tried it with a mocked server at 360: when the server answers with an error, or does not answer at all, the open cart says nothing before sending, and with no answer the customer waits 20 seconds after pressing send. The page already asks the server for the menu when it opens, so it can know earlier. Tell people the status early: https://www.nngroup.com/articles/visibility-system-status/
+   - How: remember whether the last menu request failed (an error status, a lost connection or its timeout; an empty or partial menu is not a failure). `fresh()` returns false both for "failed" and for "nothing sold out", so keep these apart. If it failed, show one calm line in the cart and the WhatsApp button that is already there, for example "الطلب من الموقع ممكن يكون واقف هسه. بتقدر تبعت طلبك على واتساب." Keep the send button working, because the menu can fail while orders work. Keep the button visible while they type (`changed()` hides it today), and keep its text up to date with the form. Read the menu once more when the cart is opened after a failure, and hide the line and the button if it answers.
+   - Do not send or open anything by itself, do not change the number, prices or request, and do not promise a reply time.
+   - Check: menu 500, 540, lost connection, slow answer and timeout; server back when the cart opens again; a normal day (nothing new shows at all); order sent while the menu failed; empty cart; 409; the WhatsApp text holds the items and fields. 360, 390 and desktop, no page errors, no sideways scroll.
 
 ## Ideas
 
