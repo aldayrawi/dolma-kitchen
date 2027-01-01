@@ -17,6 +17,11 @@
    - 2026-12-30: still waiting, same reason.
    - 2026-12-31: still waiting, same reason.
    - 2027-01-01: still waiting, same reason.
+2. **Check the phone number the same way the order function does, and say what is wrong.**
+   - Why: the form only asks for 10 digits or more, but the order function is stricter. The manager tried it with a mocked server at 360, 390 and 1280: a number with extra digits (07 and 14 digits in all) and one starting with 069 both pass the form and are sent. By its code, the function then refuses them with "رقم التلفون مش صحيح.", without saying what is wrong, and the page does not move to the phone field. Specific messages are easier to fix than general ones: https://baymard.com/blog/adaptive-validation-error-messages
+   - How: in `bad()`, use the function's own rule. After Arabic digits are turned into 0-9, other characters removed and a leading 00 dropped: a Jordanian mobile is 077, 078 or 079 and 10 digits in all, or 962 and then the same number with or without its 0. Any other number must not start with 0 and has 10 to 15 digits, so a customer abroad can still order. Say what is wrong in simple Arabic, for example too short, too long, or "رقم الموبايل بيبدأ بـ077 أو 078 أو 079", and focus the field as now.
+   - Do not refuse any number the function accepts, do not change what is sent, and do not check while they are still typing. Do not change the function.
+   - Check: 079/078/077 with 9, 10 and 11 digits, 075, a landline, +962 and 00962 with and without the 0, a foreign number, spaces and dashes, Arabic digits, empty; a normal order; the WhatsApp text; 360, 390 and desktop, no page errors, no sideways scroll.
 
 ## Ideas
 
