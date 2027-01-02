@@ -120,8 +120,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 // first and last day the order function accepts: tomorrow to 90 days ahead, by Jordan's date wherever the phone is
 const day=(n=1)=>new Date(Date.now()+3*36e5+n*864e5).toISOString().slice(0,10);
 const dayName=v=>new Date(v+'T12:00').toLocaleDateString('ar-JO-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
-const tel=()=>$('ph').value.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/\D/g,'');
-const bad=()=>{const t=!$('nm').value.trim()?['nm','اكتب اسمك.']:tel().length<10?['ph','اكتب رقم تلفون صحيح عشان نتواصل معك.']:!$('ar').value.trim()?['ar','اكتب المنطقة عشان نعرف وين نوصل.']:!$('dt').value||$('dt').value<day()?['dt','اختار يوم من بكرا وطالع، لأن الطلب قبل بيوم.']:$('dt').value>day(90)?['dt',`اختار يوم لغاية ${dayName(day(90))}. إذا مناسبتك أبعد، احكي معنا على 0790549925.`]:null;$('msg').textContent=t?t[1]:'';if(t)$(t[0]).focus();return !!t};
+// the order function's own phone rule, plus what is wrong: '' means the function accepts the number
+const tel=()=>$('ph').value.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/\D/g,'').replace(/^00/,'');
+const badTel=()=>{const p=tel(),jo=p.startsWith('962'),n=jo?'0'+p.slice(3).replace(/^0/,''):p,abroad=' وإذا رقمك من برا الأردن، اكتبه مع رمز الدولة.';
+ if(!p)return 'اكتب رقم تلفونك عشان نتواصل معك.';
+ if(/^07[789]\d{7}$/.test(n)||!jo&&/^[1-9]\d{9,14}$/.test(p))return '';
+ if(/^7[789]\d{7}$/.test(p))return 'ناقص الصفر بأول الرقم. اكتبه مثل 07XXXXXXXX.';
+ if(n[0]=='0'&&!['077','078','079'].some(x=>x.startsWith(n.slice(0,3))))return 'رقم الموبايل بيبدأ بـ077 أو 078 أو 079.'+(jo?'':abroad);
+ const long=n.length>10;
+ if(jo)return `رقم التلفون ${long?'طويل':'ناقص'}. بعد 962 لازم يكون 9 أرقام.`;
+ return `رقم التلفون ${long?'طويل':'ناقص'}. `+(n[0]=='0'?'لازم يكون 10 أرقام، مثل 07XXXXXXXX.':long?'تأكد منه واكتبه مرة ثانية.':'رقم الموبايل 10 أرقام، مثل 07XXXXXXXX.'+abroad)};
+const bad=()=>{const t=!$('nm').value.trim()?['nm','اكتب اسمك.']:badTel()?['ph',badTel()]:!$('ar').value.trim()?['ar','اكتب المنطقة عشان نعرف وين نوصل.']:!$('dt').value||$('dt').value<day()?['dt','اختار يوم من بكرا وطالع، لأن الطلب قبل بيوم.']:$('dt').value>day(90)?['dt',`اختار يوم لغاية ${dayName(day(90))}. إذا مناسبتك أبعد، احكي معنا على 0790549925.`]:null;$('msg').textContent=t?t[1]:'';if(t)$(t[0]).focus();return !!t};
 $('open').onclick=()=>{$('dt').min=day();$('dt').max=day(90);$('msg').textContent='';$('done').hidden=true;$('lines').hidden=false;draw();$('cart').showModal();if(down)fresh()};$('close').onclick=()=>$('cart').close();
 $('cart').onclick=e=>{if(e.target==$('cart'))$('cart').close()};
 // names of sold-out items that were in the saved cart; shown until the cart is closed or the order is sent
